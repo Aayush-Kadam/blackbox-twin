@@ -1,5 +1,7 @@
 # BlackBox Twin
 
+[GitHub source preview v0.1.0-dev.0](https://github.com/Aayush-Kadam/blackbox-twin/releases/tag/v0.1.0-dev.0) includes reproduction instructions and the validation record. This software release does not establish peer review or independent replication.
+
 BlackBox Twin experiments on an unfamiliar stateful program, infers observable behavior,
 and generates an independent executable twin. Differential testing finds disagreements;
 replay and deletion shrinking produce small counterexamples; active automata learning
@@ -136,5 +138,5 @@ See the [developer and independent reproduction guide](docs/DEVELOPER_GUIDE.md),
 Original contributions: **Copyright 2026 Aayush Kadam**, licensed under
 [Apache License 2.0](LICENSE). Third-party material retains its own terms; preserve
 [NOTICE](NOTICE), [third-party attribution](THIRD_PARTY_NOTICES.md) and bundled runtime
-license texts. Package-registry publication, public workbench hosting, GitHub Releases
-and version tags are outside this source launch.
+license texts. The GitHub prerelease followed the original source launch. Package-registry
+publication and public workbench hosting remain outside scope.
