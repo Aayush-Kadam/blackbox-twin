@@ -92,3 +92,7 @@ equivalence. See `LIMITATIONS.md` for the residual security and methodological r
 Next: implement M3 using a delayed-distinguishing fixture that produces a real model
 disagreement, minimize it by replay, persist it, feed it into the learner and re-evaluate
 with a new frozen hold-out set. Never reuse this held-out set for tuning a reported run.
+
+## Current source revision: evidence export safety
+
+An export atomically replaces an existing distinct JSONL destination only after all rows have been serialized. It rejects a destination referring to the source database or its SQLite journal/WAL/SHM sidecars, including hardlink aliases. This is failure-safe file replacement, not a claim of physical power-loss durability. The previous verification records above remain historical.
