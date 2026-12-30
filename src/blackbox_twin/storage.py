@@ -1,9 +1,12 @@
 """Append-only event evidence committed before the next interaction."""
 
 import json
+import os
 import sqlite3
+from contextlib import closing
 from datetime import datetime, timezone
 from pathlib import Path
+from tempfile import NamedTemporaryFile
 from uuid import uuid4
 
 
@@ -76,10 +79,47 @@ class Recorder:
 
 
 def export_database(path: Path, destination: Path):
-    db = sqlite3.connect(f"file:{path.as_posix()}?mode=ro", uri=True)
-    db.row_factory = sqlite3.Row
-    with destination.open("w", encoding="utf-8") as out:
-        for table in ("runs", "experiments", "events", "artifacts"):
-            for row in db.execute(f"SELECT * FROM {table}"):
-                out.write(json.dumps({"table": table, **dict(row)}) + "\n")
-    db.close()
+    source = path.resolve(strict=True)
+    output = destination.resolve()
+    protected = (
+        source,
+        *(source.with_name(source.name + suffix) for suffix in ("-wal", "-shm", "-journal")),
+    )
+
+    def reject_source_collision():
+        if any(
+            output == candidate
+            or (output.exists() and candidate.exists() and candidate.samefile(output))
+            for candidate in protected
+        ):
+            raise ValueError(
+                "Export destination refers to the source database or its SQLite sidecar"
+            )
+
+    reject_source_collision()
+    temporary = None
+    try:
+        with closing(sqlite3.connect(source.as_uri() + "?mode=ro", uri=True)) as db:
+            db.row_factory = sqlite3.Row
+            with NamedTemporaryFile(
+                mode="w",
+                encoding="utf-8",
+                dir=output.parent,
+                prefix=".bbt-export-",
+                suffix=".tmp",
+                delete=False,
+            ) as out:
+                temporary = Path(out.name)
+                for table, sql in (
+                    ("runs", "SELECT * FROM runs"),
+                    ("experiments", "SELECT * FROM experiments"),
+                    ("events", "SELECT * FROM events"),
+                    ("artifacts", "SELECT * FROM artifacts"),
+                ):
+                    for row in db.execute(sql):
+                        out.write(json.dumps({"table": table, **dict(row)}) + "\n")
+        reject_source_collision()
+        os.replace(temporary, output)
+    finally:
+        if temporary is not None:
+            temporary.unlink(missing_ok=True)

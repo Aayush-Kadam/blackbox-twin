@@ -2,6 +2,7 @@ import json
 import sqlite3
 import subprocess
 import sys
+from contextlib import closing
 from itertools import product
 from pathlib import Path
 
@@ -12,7 +13,7 @@ from blackbox_twin.contracts import Action, BehavioralModel, QueryBudget
 from blackbox_twin.evaluation import sampled_evaluate
 from blackbox_twin.learning import learn
 from blackbox_twin.oracle import BudgetExhausted, OracleFailure, ProcessOracle
-from blackbox_twin.storage import export_database
+from blackbox_twin.storage import Recorder, export_database
 
 
 def test_reset_replay_and_observed_errors(session):
@@ -178,3 +179,59 @@ def test_unknown_database_version(tmp_path):
         db.execute("PRAGMA user_version=99")
     with pytest.raises(ValueError, match="version"):
         Recorder(path, {})
+
+
+def _closed_export_database(path):
+    recorder = Recorder(path, {"scope": "export-regression"})
+    recorder.close("complete")
+    return path
+
+
+@pytest.mark.parametrize("alias", ["direct", "hardlink", "-wal", "-shm", "-journal"])
+def test_export_refuses_source_and_sidecar_alias(tmp_path, alias):
+    source = _closed_export_database(tmp_path / "observations.sqlite")
+    before = source.read_bytes()
+    if alias == "direct":
+        output = source
+    elif alias == "hardlink":
+        output = tmp_path / "source-alias.jsonl"
+        output.hardlink_to(source)
+    else:
+        output = source.with_name(source.name + alias)
+    with pytest.raises(ValueError, match="source database"):
+        export_database(source, output)
+    assert source.read_bytes() == before
+    if alias == "hardlink":
+        assert output.read_bytes() == before
+    elif alias.startswith("-"):
+        assert not output.exists()
+    assert not list(tmp_path.glob(".bbt-export-*.tmp"))
+
+
+def test_export_encoded_path_and_distinct_overwrite(tmp_path):
+    source = _closed_export_database(tmp_path / "observations#percent%.sqlite")
+    before = source.read_bytes()
+    output = tmp_path / "existing.jsonl"
+    output.write_text("previous output\n", encoding="utf-8")
+    export_database(source, output)
+    rows = [json.loads(line) for line in output.read_text(encoding="utf-8").splitlines()]
+    assert len(rows) == 1 and rows[0]["table"] == "runs"
+    assert json.loads(rows[0]["metadata"]) == {"scope": "export-regression"}
+    assert source.read_bytes() == before
+    assert not list(tmp_path.glob(".bbt-export-*.tmp"))
+
+
+def test_export_failure_preserves_existing_output(tmp_path):
+    source = tmp_path / "incomplete.sqlite"
+    with closing(sqlite3.connect(source)) as db:
+        db.execute("CREATE TABLE runs (id TEXT)")
+        db.execute("INSERT INTO runs VALUES ('example')")
+        db.commit()
+    before = source.read_bytes()
+    output = tmp_path / "existing.jsonl"
+    output.write_text("prior complete evidence\n", encoding="utf-8")
+    with pytest.raises(sqlite3.OperationalError, match="no such table"):
+        export_database(source, output)
+    assert output.read_text(encoding="utf-8") == "prior complete evidence\n"
+    assert source.read_bytes() == before
+    assert not list(tmp_path.glob(".bbt-export-*.tmp"))
