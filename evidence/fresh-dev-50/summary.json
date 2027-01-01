@@ -1,0 +1,121 @@
+{
+  "admission": "development_only_no_original_frozen50_claim",
+  "candidate_script_sha256": "bb20a4c9c7dbe7cbbe663cf00b576edc577726ce8642da5939e684b15dddbbae",
+  "candidate_test_sha256": "8fa8a452e561d201813f987eeeff13874dfd560ee2fc15bb3b7bb018dff6fb50",
+  "cohort": 50,
+  "comparison_to_previous_private_run": {
+    "matched_non_timing_receipts": 150,
+    "matched_table_controls": 50,
+    "previous_receipt_sha256": "0441abdb4595c6a3d1b21e18324c3ae47bdc31228dcea26f3448de1a163c385c",
+    "scope": "repeat of the same generated developmental plan; not independent model cohort"
+  },
+  "independent_review": {
+    "earlier_private_snapshot": "Independent exact partition-refinement review of all 150 saved hypotheses and 100 table checks; no actual training repeat by reviewer. Aggregate output/cost consistency only; query digests not independently derivable absent event streams. This candidate replays previous deterministic fields exactly."
+  },
+  "methods": {
+    "aalpy_native_kv": {
+      "denominator": 50,
+      "elapsed_s": 1.8965027889992143,
+      "statuses": {
+        "equivalent": 48,
+        "not_equivalent": 2
+      },
+      "total_actions": 88755,
+      "total_resets": 12441
+    },
+    "aalpy_native_lstar": {
+      "denominator": 50,
+      "elapsed_s": 2.087105810999674,
+      "statuses": {
+        "equivalent": 49,
+        "not_equivalent": 1
+      },
+      "total_actions": 104019,
+      "total_resets": 16438
+    },
+    "bbt_current_lstar": {
+      "denominator": 50,
+      "elapsed_s": 2.192005245999553,
+      "statuses": {
+        "equivalent": 49,
+        "not_equivalent": 1
+      },
+      "total_actions": 104019,
+      "total_resets": 16438
+    }
+  },
+  "mode": "full-fresh-development",
+  "negative_witnesses": [
+    {
+      "hypothesis_states": 6,
+      "method": "bbt_current_lstar",
+      "n": 7,
+      "replicate": 2,
+      "status": "not_equivalent",
+      "word": [
+        "probe",
+        "advance",
+        "advance",
+        "advance",
+        "mutate"
+      ]
+    },
+    {
+      "hypothesis_states": 6,
+      "method": "aalpy_native_lstar",
+      "n": 7,
+      "replicate": 2,
+      "status": "not_equivalent",
+      "word": [
+        "probe",
+        "advance",
+        "advance",
+        "advance",
+        "mutate"
+      ]
+    },
+    {
+      "hypothesis_states": 6,
+      "method": "aalpy_native_kv",
+      "n": 7,
+      "replicate": 2,
+      "status": "not_equivalent",
+      "word": [
+        "advance",
+        "advance",
+        "advance",
+        "advance",
+        "mutate"
+      ]
+    },
+    {
+      "hypothesis_states": 15,
+      "method": "aalpy_native_kv",
+      "n": 16,
+      "replicate": 1,
+      "status": "not_equivalent",
+      "word": [
+        "probe",
+        "advance",
+        "mutate",
+        "mutate"
+      ]
+    }
+  ],
+  "plan_sha256": "fa1bac9d86a10677bad32e9c59f3796e6df76c1a77318e7099d4d2283a089f6c",
+  "receipt_sha256": "ce22aff20b1e6126a18293d1031a026dc2d74f7c1c206eacf014531624f7d399",
+  "runtime": "3.12.16 (main, Dec  8 2026, 22:30:23) [Clang 23.1.3 ]",
+  "scope": "fresh synthetic in-memory development only; no original frozen evaluator/corpus, no production integration",
+  "source_base_commit": "ef5a116d02f404e0376b107dcee694fc02120ffa",
+  "table_pass": 50,
+  "versions": {
+    "aalpy": "2.0.0",
+    "annotated-types": "0.8.0",
+    "pydantic": "2.14.1",
+    "pydantic_core": "2.50.1",
+    "pydot": "4.0.1",
+    "pyparsing": "3.3.3",
+    "typing-inspection": "0.4.4",
+    "typing_extensions": "4.16.0"
+  }
+}
