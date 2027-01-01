@@ -152,9 +152,89 @@ def run_evaluation(args):
         oracle.close()
 
 
+def _unique_object(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError("Duplicate model JSON object key")
+        result[key] = value
+    return result
+
+
+def _reject_constant(value):
+    raise ValueError("Nonfinite model JSON number")
+
+
+def load_finite_model(path):
+    """Strict local JSON input, bounded per file; never invokes a target or oracle."""
+    path = Path(path).resolve(strict=True)
+    if not path.is_file():
+        raise ValueError("Model path must be a regular file")
+    limit = 16 * 1024 * 1024
+    with path.open("rb") as stream:
+        raw = stream.read(limit + 1)
+    if len(raw) > limit:
+        raise ValueError("Model JSON exceeds 16 MiB input cap")
+    value = json.loads(
+        raw.decode("utf-8"), object_pairs_hook=_unique_object, parse_constant=_reject_constant
+    )
+    if type(value) is not dict:
+        raise ValueError("Model JSON must be an object")
+    if type(value.get("schema_version", 1)) is not int:
+        raise ValueError("Model schema version must be an integer")
+    # Also rejects overflowed ordinary numbers, e.g. 1e999.
+    json.dumps(value, allow_nan=False)
+    return BehavioralModel.model_validate(value), hashlib.sha256(raw).hexdigest()
+
+
+def run_model_comparison(args):
+    from dataclasses import asdict
+
+    from .version_compare import compare_versions
+
+    if args.max_edges < 0:
+        raise ValueError("max_edges must be a nonnegative integer")
+    left, left_sha = load_finite_model(args.left)
+    right, right_sha = load_finite_model(args.right)
+    result = compare_versions(
+        left,
+        right,
+        max_edges=args.max_edges,
+        max_preprocess_elements=args.max_preprocess_elements,
+        max_preprocess_depth=args.max_preprocess_depth,
+    )
+    print(
+        json.dumps(
+            {
+                **asdict(result),
+                "scope": "finite_reachable_table_comparison",
+                "oracle_equivalence_proven": False,
+                "left_model_sha256": left_sha,
+                "right_model_sha256": right_sha,
+                "max_edges": args.max_edges,
+                "max_preprocess_elements": args.max_preprocess_elements,
+                "max_preprocess_depth": args.max_preprocess_depth,
+            },
+            indent=2,
+            allow_nan=False,
+        )
+    )
+    return {"equivalent_tables": 0, "distinguishable": 3, "unknown": 2, "incomparable": 1}[
+        result.status
+    ]
+
+
 def main():
     parser = argparse.ArgumentParser(prog="bbt", description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
+    comparison = commands.add_parser(
+        "compare-models", help="Compare reachable finite hypothesis tables; not oracle equivalence"
+    )
+    comparison.add_argument("left", type=Path)
+    comparison.add_argument("right", type=Path)
+    comparison.add_argument("--max-edges", type=int, default=100_000)
+    comparison.add_argument("--max-preprocess-elements", type=int, default=250_000)
+    comparison.add_argument("--max-preprocess-depth", type=int, default=64)
     inspect = commands.add_parser("inspect", help="Validate a local target interaction contract")
     inspect.add_argument("target")
     learning = commands.add_parser("learn", help="AALpy L*; native StatePrefix recommended")
@@ -209,6 +289,8 @@ def main():
         child.add_argument("--out", type=Path, required=True)
     args = parser.parse_args()
     try:
+        if args.command == "compare-models":
+            return run_model_comparison(args)
         if args.command == "typed-harden":
             from .m51 import run_fresh
 
